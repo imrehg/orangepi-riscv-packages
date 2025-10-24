@@ -1,0 +1,21 @@
+#!/bin/bash
+set -e
+
+case "$1" in
+    configure)
+        # Get kernel version from the installed headers
+        KERNEL_VERSION=$(ls /usr/src/ | grep "linux-headers-" | sed 's/linux-headers-//' | head -n1)
+        
+        if [ -n "$KERNEL_VERSION" ]; then
+            echo "Updating module dependencies for kernel $KERNEL_VERSION..."
+            if [ -x /sbin/depmod ]; then
+                depmod -a "$KERNEL_VERSION" 2>/dev/null || true
+            fi
+            
+            echo "Linux headers installed successfully!"
+            echo "You can now compile kernel modules for $KERNEL_VERSION"
+        fi
+        ;;
+esac
+
+exit 0
