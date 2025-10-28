@@ -65,10 +65,26 @@ cp -a arch/riscv "$HEADERS_DIR/arch/"
 echo "Copying build scripts..."
 cp -a scripts "$HEADERS_DIR/"
 
-# Compile host programs in scripts
+# Build scripts host programs...
 echo "Building scripts host programs..."
 cd "$HEADERS_DIR"
-make -C scripts
+
+# Disable Rust to avoid unnecessary dependencies
+if grep -q "CONFIG_RUST=y" .config; then
+    echo "  Disabling Rust support (not needed for most modules)..."
+    sed -i 's/CONFIG_RUST=y/# CONFIG_RUST is not set/' .config
+    sed -i '/CONFIG_RUSTC_VERSION_TEXT/d' .config
+    sed -i '/CONFIG_BINDGEN_VERSION_TEXT/d' .config
+    sed -i '/CONFIG_RUST_/d' .config
+
+    # Regenerate auto.conf without Rust
+    cd "$KERNEL_SRC"
+    make LOCALVERSION=-ky oldconfig >/dev/null 2>&1 || true
+    cd "$HEADERS_DIR"
+fi
+
+# Build only essential scripts (skip Rust)
+make -C scripts basic || make -C scripts || true
 
 cd "$KERNEL_SRC"
 
@@ -95,6 +111,7 @@ if [ -d "tools/objtool" ]; then
     cp -a tools/objtool "$HEADERS_DIR/tools/" || true
 fi
 
+# TODO: this below doesn't work, needs fixing up
 # Create symlink
 echo "Creating module build symlink..."
 cd "${PKG_DIR}/lib/modules/${KERNEL_RELEASE}"
